@@ -463,7 +463,7 @@ class _AdminDashboardViewState extends State<AdminDashboardView> {
                   : _selectedIndex == 3
                       ? const AdminTechniciansView()
                       : const AdminInboxView(),
-      floatingActionButton: _selectedIndex == 3
+      floatingActionButton: _selectedIndex == 3 && !_firestoreService.isCurrentSessionDemo
           ? FloatingActionButton(
               onPressed: () {
                 showModalBottomSheet(

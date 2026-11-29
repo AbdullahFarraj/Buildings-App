@@ -104,8 +104,10 @@ jobs:
 
       # 7. Configure Flutter iOS Release & CocoaPods (increments build number automatically)
       - name: Prepare Flutter iOS & Pods
+        env:
+          DEMO_ACCOUNT_PASSWORD: ${{ secrets.DEMO_ACCOUNT_PASSWORD }}
         run: |
-          flutter build ios --config-only --no-codesign --release --build-number=${{ github.run_number }} --obfuscate --split-debug-info=${{ github.workspace }}/build/ios/symbols
+          flutter build ios --config-only --no-codesign --release --build-number=${{ github.run_number }} --obfuscate --split-debug-info=${{ github.workspace }}/build/ios/symbols --dart-define=DEMO_ACCOUNT_PASSWORD="$DEMO_ACCOUNT_PASSWORD"
           cd ios
           pod install --repo-update || pod install
 

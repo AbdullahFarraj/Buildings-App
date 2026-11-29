@@ -2,9 +2,9 @@ import 'package:url_launcher/url_launcher.dart';
 import 'phone_helper.dart';
 
 class ContactHelper {
-  static const String supportPhone = '971522807077';
-  static const String supportPhoneDisplay = '+971 52 280 7077';
-  static const String supportEmail = 'info@elitelivingre.com';
+  static const String supportPhone = '971522263557';
+  static const String supportPhoneDisplay = '+971 52 226 3557';
+  static const String supportEmail = 'abdullahfatthy96xx@gmail.com';
 
   static Future<bool> launchWhatsApp(String phone, {String text = ''}) async {
     String cleanPhone = PhoneHelper.normalizeUaeMobile(phone) ??

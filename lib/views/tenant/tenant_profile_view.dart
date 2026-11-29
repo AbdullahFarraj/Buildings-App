@@ -329,22 +329,24 @@ class _TenantProfileViewState extends State<TenantProfileView> {
                   padding: const EdgeInsets.symmetric(vertical: 16),
                 ),
               ),
-              const SizedBox(height: 16),
-              TextButton.icon(
-                onPressed: _isDeleting ? null : _handleDeleteAccount,
-                icon: _isDeleting
-                    ? const SizedBox(
-                        width: 18,
-                        height: 18,
-                        child: CircularProgressIndicator(strokeWidth: 2, color: Colors.red),
-                      )
-                    : const Icon(Icons.delete_forever),
-                label: Text(_isDeleting ? 'Deleting Account...' : 'Delete Account'),
-                style: TextButton.styleFrom(
-                  foregroundColor: Colors.red,
-                  padding: const EdgeInsets.symmetric(vertical: 16),
+              if (!_firestoreService.isCurrentSessionDemo) ...[
+                const SizedBox(height: 16),
+                TextButton.icon(
+                  onPressed: _isDeleting ? null : _handleDeleteAccount,
+                  icon: _isDeleting
+                      ? const SizedBox(
+                          width: 18,
+                          height: 18,
+                          child: CircularProgressIndicator(strokeWidth: 2, color: Colors.red),
+                        )
+                      : const Icon(Icons.delete_forever),
+                  label: Text(_isDeleting ? 'Deleting Account...' : 'Delete Account'),
+                  style: TextButton.styleFrom(
+                    foregroundColor: Colors.red,
+                    padding: const EdgeInsets.symmetric(vertical: 16),
+                  ),
                 ),
-              ),
+              ],
             ],
           ),
         );
