@@ -8,13 +8,28 @@ import '../core/theme/app_colors.dart';
 import '../views/shared/chat_sheet.dart';
 import '../views/tenant/tenant_alerts_view.dart';
 
-class NotificationsBell extends StatelessWidget {
+class NotificationsBell extends StatefulWidget {
   const NotificationsBell({super.key});
 
   @override
-  Widget build(BuildContext context) {
-    final notificationService = NotificationService();
+  State<NotificationsBell> createState() => _NotificationsBellState();
+}
 
+class _NotificationsBellState extends State<NotificationsBell> {
+  final NotificationService _notificationService = NotificationService();
+  String? _cachedUid;
+  Stream<List<NotificationModel>>? _notificationsStream;
+
+  Stream<List<NotificationModel>> _getStreamForUser(String uid) {
+    if (_cachedUid != uid || _notificationsStream == null) {
+      _cachedUid = uid;
+      _notificationsStream = _notificationService.getUserNotifications(uid).asBroadcastStream();
+    }
+    return _notificationsStream!;
+  }
+
+  @override
+  Widget build(BuildContext context) {
     return StreamBuilder<User?>(
       stream: FirebaseAuth.instance.authStateChanges(),
       builder: (context, authSnapshot) {
@@ -27,8 +42,9 @@ class NotificationsBell extends StatelessWidget {
           );
         }
 
+        final stream = _getStreamForUser(user.uid);
         return StreamBuilder<List<NotificationModel>>(
-          stream: notificationService.getUserNotifications(user.uid),
+          stream: stream,
           builder: (context, snapshot) {
             final notifications = snapshot.data ?? [];
             final unreadCount = notifications.where((n) => !n.isRead).length;
@@ -40,7 +56,7 @@ class NotificationsBell extends StatelessWidget {
                   icon: const Icon(Icons.notifications_outlined),
                   tooltip: 'Notifications',
                   onPressed: () {
-                    _showNotificationsSheet(context, notificationService, user.uid);
+                    _showNotificationsSheet(context, _notificationService, user.uid, stream);
                   },
                 ),
                 if (unreadCount > 0)
@@ -75,6 +91,7 @@ class NotificationsBell extends StatelessWidget {
     BuildContext rootContext,
     NotificationService service,
     String userId,
+    Stream<List<NotificationModel>> notificationsStream,
   ) {
     showModalBottomSheet(
       context: rootContext,
@@ -119,7 +136,7 @@ class NotificationsBell extends StatelessWidget {
                 ),
                 Expanded(
                   child: StreamBuilder<List<NotificationModel>>(
-                    stream: service.getUserNotifications(userId),
+                    stream: notificationsStream,
                     builder: (context, snapshot) {
                       if (snapshot.connectionState == ConnectionState.waiting && !snapshot.hasData) {
                         return const Center(child: CircularProgressIndicator());

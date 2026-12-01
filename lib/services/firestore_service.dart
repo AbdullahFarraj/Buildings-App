@@ -467,18 +467,20 @@ class FirestoreService {
   }
 
   /// Gets a list of all tenants
-  Future<List<UserModel>> getTenants() async {
+  Future<List<UserModel>> getTenants({int limit = 200}) async {
     if (isCurrentSessionDemo) {
       final snapshot = await _firestore
           .collection('users')
           .where('isDemo', isEqualTo: true)
           .where('role', isEqualTo: UserRole.tenant.value)
+          .limit(limit)
           .get();
       return snapshot.docs.map((doc) => UserModel.fromMap(doc.data(), doc.id)).toList();
     }
     final snapshot = await _firestore
         .collection('users')
         .where('role', isEqualTo: UserRole.tenant.value)
+        .limit(limit)
         .get();
     
     return snapshot.docs
@@ -771,12 +773,13 @@ class FirestoreService {
   CollectionReference get _chequesCollection => _firestore.collection('cheques');
 
   /// Stream of cheques for a specific tenant, sorted by due date
-  Stream<List<ChequeModel>> getChequesByTenantStream(String tenantUid) {
+  Stream<List<ChequeModel>> getChequesByTenantStream(String tenantUid, {int limit = 100}) {
     final Query query = isCurrentSessionDemo
         ? _chequesCollection
             .where('isDemo', isEqualTo: true)
             .where('tenantUid', isEqualTo: tenantUid)
-        : _chequesCollection.where('tenantUid', isEqualTo: tenantUid);
+            .limit(limit)
+        : _chequesCollection.where('tenantUid', isEqualTo: tenantUid).limit(limit);
     return query.snapshots().map((snapshot) {
       final list = snapshot.docs.map((doc) => ChequeModel.fromFirestore(doc)).toList();
       list.sort((a, b) => a.dueDate.compareTo(b.dueDate));
@@ -785,12 +788,13 @@ class FirestoreService {
   }
 
   /// Future list of cheques for a specific tenant
-  Future<List<ChequeModel>> getChequesByTenant(String tenantUid) async {
+  Future<List<ChequeModel>> getChequesByTenant(String tenantUid, {int limit = 100}) async {
     final Query query = isCurrentSessionDemo
         ? _chequesCollection
             .where('isDemo', isEqualTo: true)
             .where('tenantUid', isEqualTo: tenantUid)
-        : _chequesCollection.where('tenantUid', isEqualTo: tenantUid);
+            .limit(limit)
+        : _chequesCollection.where('tenantUid', isEqualTo: tenantUid).limit(limit);
     final snapshot = await query.get();
     final list = snapshot.docs.map((doc) => ChequeModel.fromFirestore(doc)).toList();
     list.sort((a, b) => a.dueDate.compareTo(b.dueDate));

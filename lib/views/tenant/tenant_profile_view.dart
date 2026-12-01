@@ -35,17 +35,6 @@ class _TenantProfileViewState extends State<TenantProfileView> {
   }
 
   void _handleDeleteAccount() async {
-    if (_firestoreService.isCurrentSessionDemo) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Demo Mode: Account deletion is disabled for shared demo accounts.'),
-          ),
-        );
-      }
-      return;
-    }
-
     final confirm = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
@@ -329,24 +318,22 @@ class _TenantProfileViewState extends State<TenantProfileView> {
                   padding: const EdgeInsets.symmetric(vertical: 16),
                 ),
               ),
-              if (!_firestoreService.isCurrentSessionDemo) ...[
-                const SizedBox(height: 16),
-                TextButton.icon(
-                  onPressed: _isDeleting ? null : _handleDeleteAccount,
-                  icon: _isDeleting
-                      ? const SizedBox(
-                          width: 18,
-                          height: 18,
-                          child: CircularProgressIndicator(strokeWidth: 2, color: Colors.red),
-                        )
-                      : const Icon(Icons.delete_forever),
-                  label: Text(_isDeleting ? 'Deleting Account...' : 'Delete Account'),
-                  style: TextButton.styleFrom(
-                    foregroundColor: Colors.red,
-                    padding: const EdgeInsets.symmetric(vertical: 16),
-                  ),
+              const SizedBox(height: 16),
+              TextButton.icon(
+                onPressed: _isDeleting ? null : _handleDeleteAccount,
+                icon: _isDeleting
+                    ? const SizedBox(
+                        width: 18,
+                        height: 18,
+                        child: CircularProgressIndicator(strokeWidth: 2, color: Colors.red),
+                      )
+                    : const Icon(Icons.delete_forever),
+                label: Text(_isDeleting ? 'Deleting Account...' : 'Delete Account'),
+                style: TextButton.styleFrom(
+                  foregroundColor: Colors.red,
+                  padding: const EdgeInsets.symmetric(vertical: 16),
                 ),
-              ],
+              ),
             ],
           ),
         );

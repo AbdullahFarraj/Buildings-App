@@ -2,14 +2,12 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:intl/intl.dart';
 import '../../services/firestore_service.dart';
 import '../../models/maintenance_task_model.dart';
 import '../../models/user_model.dart';
 import '../../models/notification_model.dart';
 import '../../services/notification_service.dart';
 import '../../widgets/skeleton_loader.dart';
-import '../../widgets/status_badge.dart';
 import '../../core/enums/task_status.dart';
 import '../../core/enums/user_role.dart';
 import '../../core/theme/app_colors.dart';
@@ -21,7 +19,6 @@ import 'admin_inbox_view.dart';
 import 'admin_overview_tab.dart';
 import '../../widgets/notifications_bell.dart';
 import '../../widgets/app_notification_toast.dart';
-import '../../widgets/task_photos_widget.dart';
 import '../../utils/contact_helper.dart';
 import '../shared/chat_sheet.dart';
 import '../../services/push_notification_service.dart';
@@ -51,10 +48,11 @@ class _AdminDashboardViewState extends State<AdminDashboardView> {
   ];
   
   UserModel? _adminUser;
-  bool _isLoadingUser = true;
 
   StreamSubscription<User?>? _authSub;
   StreamSubscription<List<NotificationModel>>? _notificationSub;
+  Stream<List<MaintenanceTaskModel>>? _allTasksStream;
+  int _unreadChatsCount = 0;
   final Set<String> _seenNotificationIds = {};
   bool _isInitialNotificationLoad = true;
 
@@ -79,10 +77,16 @@ class _AdminDashboardViewState extends State<AdminDashboardView> {
   @override
   void initState() {
     super.initState();
+    _allTasksStream = _firestoreService.getAllTasksForAdmin().asBroadcastStream();
     _authSub = _auth.authStateChanges().listen((user) {
       if (user != null) {
         _loadAdminData(user.uid);
         _startForegroundNotificationListener(user.uid);
+        if (mounted) {
+          setState(() {
+            _allTasksStream = _firestoreService.getAllTasksForAdmin().asBroadcastStream();
+          });
+        }
       }
     });
 
@@ -103,6 +107,15 @@ class _AdminDashboardViewState extends State<AdminDashboardView> {
   void _startForegroundNotificationListener(String uid) {
     _notificationSub?.cancel();
     _notificationSub = NotificationService().getUserNotifications(uid).listen((notifications) {
+      final unreadChats = notifications
+          .where((n) => !n.isRead && (n.title.contains('Chat') || n.title.contains('Message')))
+          .length;
+      if (mounted && unreadChats != _unreadChatsCount) {
+        setState(() {
+          _unreadChatsCount = unreadChats;
+        });
+      }
+
       if (_isInitialNotificationLoad) {
         for (var n in notifications) {
           _seenNotificationIds.add(n.id);
@@ -159,13 +172,6 @@ class _AdminDashboardViewState extends State<AdminDashboardView> {
       if (mounted) {
         setState(() {
           _adminUser = user;
-          _isLoadingUser = false;
-        });
-      }
-    } else {
-      if (mounted) {
-        setState(() {
-          _isLoadingUser = false;
         });
       }
     }
@@ -300,7 +306,7 @@ class _AdminDashboardViewState extends State<AdminDashboardView> {
 
   Widget _buildRequestsView() {
     return StreamBuilder<List<MaintenanceTaskModel>>(
-      stream: _firestoreService.getAllTasksForAdmin(),
+      stream: _allTasksStream,
       builder: (context, snapshot) {
         if (snapshot.connectionState == ConnectionState.waiting) {
           return const SkeletonLoader(itemCount: 5);
@@ -463,7 +469,7 @@ class _AdminDashboardViewState extends State<AdminDashboardView> {
                   : _selectedIndex == 3
                       ? const AdminTechniciansView()
                       : const AdminInboxView(),
-      floatingActionButton: _selectedIndex == 3 && !_firestoreService.isCurrentSessionDemo
+      floatingActionButton: _selectedIndex == 3
           ? FloatingActionButton(
               onPressed: () {
                 showModalBottomSheet(
@@ -501,7 +507,7 @@ class _AdminDashboardViewState extends State<AdminDashboardView> {
           ),
           BottomNavigationBarItem(
             icon: StreamBuilder<List<MaintenanceTaskModel>>(
-              stream: _firestoreService.getAllTasksForAdmin(),
+              stream: _allTasksStream,
               builder: (context, snapshot) {
                 final tasks = snapshot.data ?? [];
                 if (_selectedIndex == 1) {
@@ -538,18 +544,10 @@ class _AdminDashboardViewState extends State<AdminDashboardView> {
             label: 'Technicians',
           ),
           BottomNavigationBarItem(
-            icon: StreamBuilder<List<NotificationModel>>(
-              stream: NotificationService().getUserNotifications(FirebaseAuth.instance.currentUser?.uid ?? ''),
-              builder: (context, snapshot) {
-                final notifications = snapshot.data ?? [];
-                // Only count unread messages/chats notifications for the Inbox badge
-                final unreadChats = notifications.where((n) => !n.isRead && (n.title.contains('Chat') || n.title.contains('Message'))).length;
-                return Badge(
-                  isLabelVisible: unreadChats > 0,
-                  label: Text(unreadChats.toString()),
-                  child: const Icon(Icons.mail),
-                );
-              }
+            icon: Badge(
+              isLabelVisible: _unreadChatsCount > 0,
+              label: Text(_unreadChatsCount.toString()),
+              child: const Icon(Icons.mail),
             ),
             label: 'Inbox',
           ),

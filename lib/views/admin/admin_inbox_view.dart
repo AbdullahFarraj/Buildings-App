@@ -6,29 +6,50 @@ import '../../core/theme/app_colors.dart';
 import '../../services/firestore_service.dart';
 import '../shared/chat_sheet.dart';
 
-class AdminInboxView extends StatelessWidget {
+class AdminInboxView extends StatefulWidget {
   const AdminInboxView({super.key});
+
+  @override
+  State<AdminInboxView> createState() => _AdminInboxViewState();
+}
+
+class _AdminInboxViewState extends State<AdminInboxView> {
+  static const int _chatsLimit = 100;
+  late final bool _isDemo;
+  late final Stream<QuerySnapshot>? _chatsStream;
+
+  @override
+  void initState() {
+    super.initState();
+    final user = FirebaseAuth.instance.currentUser;
+    _isDemo = FirestoreService().isCurrentSessionDemo;
+    if (user != null) {
+      _chatsStream = _isDemo
+          ? FirebaseFirestore.instance
+              .collection('direct_chats')
+              .where('isDemo', isEqualTo: true)
+              .limit(_chatsLimit)
+              .snapshots()
+          : FirebaseFirestore.instance
+              .collection('direct_chats')
+              .orderBy('lastMessageAt', descending: true)
+              .limit(_chatsLimit)
+              .snapshots();
+    } else {
+      _chatsStream = null;
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
     final user = FirebaseAuth.instance.currentUser;
-    if (user == null) {
+    if (user == null || _chatsStream == null) {
       return const Center(child: Text('Not logged in'));
     }
 
-    final isDemo = FirestoreService().isCurrentSessionDemo;
-    final Stream<QuerySnapshot> stream = isDemo
-        ? FirebaseFirestore.instance
-            .collection('direct_chats')
-            .where('isDemo', isEqualTo: true)
-            .snapshots()
-        : FirebaseFirestore.instance
-            .collection('direct_chats')
-            .orderBy('lastMessageAt', descending: true)
-            .snapshots();
-
+    final isDemo = _isDemo;
     return StreamBuilder<QuerySnapshot>(
-      stream: stream,
+      stream: _chatsStream,
       builder: (context, snapshot) {
         if (snapshot.connectionState == ConnectionState.waiting) {
           return const Center(child: CircularProgressIndicator());
