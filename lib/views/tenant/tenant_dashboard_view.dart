@@ -1415,48 +1415,46 @@ class _TenantDashboardViewState extends State<TenantDashboardView> {
                             try {
                               final authEmail = (FirebaseAuth.instance.currentUser?.email ?? user.email ?? '').trim().toLowerCase();
 
-                              if (!_firestoreService.isCurrentSessionDemo) {
-                                // 1. Check if phone number is already claimed by another user
-                                final existingIndex = await FirebaseFirestore.instance
-                                    .collection('phone_index')
-                                    .doc(sanitized)
-                                    .get();
-                                if (existingIndex.exists) {
-                                  final data = existingIndex.data() ?? {};
-                                  final ownerUid = data['uid']?.toString();
-                                  final ownerEmail = data['email']?.toString().toLowerCase();
-                                  if ((ownerUid != null && ownerUid.isNotEmpty && ownerUid != user.uid) ||
-                                      (ownerUid == null && ownerEmail != null && ownerEmail != authEmail)) {
-                                    setDialogState(() {
-                                      isSaving = false;
-                                      errorMessage = 'This phone number is already linked to another account.';
-                                    });
-                                    return;
+                              // 1. Check if phone number is already claimed by another user
+                              final existingIndex = await FirebaseFirestore.instance
+                                  .collection('phone_index')
+                                  .doc(sanitized)
+                                  .get();
+                              if (existingIndex.exists) {
+                                final data = existingIndex.data() ?? {};
+                                final ownerUid = data['uid']?.toString();
+                                final ownerEmail = data['email']?.toString().toLowerCase();
+                                if ((ownerUid != null && ownerUid.isNotEmpty && ownerUid != user.uid) ||
+                                    (ownerUid == null && ownerEmail != null && ownerEmail != authEmail)) {
+                                  setDialogState(() {
+                                    isSaving = false;
+                                    errorMessage = 'This phone number is already linked to another account.';
+                                  });
+                                  return;
+                                }
+                              }
+
+                              // 2. Update phone_index mappings first so login works immediately
+                              if (authEmail.isNotEmpty) {
+                                final newVariants = PhoneHelper.getUaeVariants(sanitized);
+                                final oldVariants = PhoneHelper.getUaeVariants(user.phone);
+                                for (final ov in oldVariants) {
+                                  if (!newVariants.contains(ov)) {
+                                    await FirebaseFirestore.instance.collection('phone_index').doc(ov).delete().catchError((_) {});
                                   }
                                 }
 
-                                // 2. Update phone_index mappings first so login works immediately
-                                if (authEmail.isNotEmpty) {
-                                  final newVariants = PhoneHelper.getUaeVariants(sanitized);
-                                  final oldVariants = PhoneHelper.getUaeVariants(user.phone);
-                                  for (final ov in oldVariants) {
-                                    if (!newVariants.contains(ov)) {
-                                      await FirebaseFirestore.instance.collection('phone_index').doc(ov).delete().catchError((_) {});
-                                    }
-                                  }
+                                await FirebaseFirestore.instance
+                                    .collection('phone_index')
+                                    .doc(sanitized)
+                                    .set({'email': authEmail, 'uid': user.uid}, SetOptions(merge: true));
 
+                                final localPhone = PhoneHelper.toLocalUaeFormat(sanitized);
+                                if (localPhone != null) {
                                   await FirebaseFirestore.instance
                                       .collection('phone_index')
-                                      .doc(sanitized)
+                                      .doc(localPhone)
                                       .set({'email': authEmail, 'uid': user.uid}, SetOptions(merge: true));
-
-                                  final localPhone = PhoneHelper.toLocalUaeFormat(sanitized);
-                                  if (localPhone != null) {
-                                    await FirebaseFirestore.instance
-                                        .collection('phone_index')
-                                        .doc(localPhone)
-                                        .set({'email': authEmail, 'uid': user.uid}, SetOptions(merge: true));
-                                  }
                                 }
                               }
 

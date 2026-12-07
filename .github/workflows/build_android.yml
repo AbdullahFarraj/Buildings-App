@@ -18,11 +18,11 @@ jobs:
     steps:
       # 1. Checkout repository code
       - name: Checkout Code
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
 
       # 2. Setup Java 17 for Android Gradle build
       - name: Setup Java
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v5
         with:
           distribution: 'temurin'
           java-version: '17'
@@ -68,7 +68,7 @@ jobs:
 
       # 7. Upload App Bundle Artifact (for Google Play Console)
       - name: Upload App Bundle Artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: Binshafar-Properties-AppBundle
           path: build/app/outputs/bundle/release/app-release.aab
@@ -76,7 +76,7 @@ jobs:
 
       # 8. Upload APK Artifact (for direct testing)
       - name: Upload APK Artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: Binshafar-Properties-APK
           path: build/app/outputs/flutter-apk/app-release.apk

@@ -1,6 +1,5 @@
 import 'package:flutter/foundation.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:firebase_auth/firebase_auth.dart';
 import '../models/maintenance_task_model.dart';
 import '../models/task_message_model.dart';
 import '../models/user_model.dart';
@@ -23,9 +22,6 @@ class FirestoreService {
         : _tasksCollection.doc(task.id);
         
     final taskData = task.toMap();
-    if (isCurrentSessionDemo) {
-      taskData['isDemo'] = true;
-    }
 
     // Auto-assign default technician directly
     if (taskData['technicianId'] == null) {
@@ -75,21 +71,6 @@ class FirestoreService {
 
   /// Gets a stream of tasks submitted by a specific tenant.
   Stream<List<MaintenanceTaskModel>> getTasksByTenant(String tenantId, {int limit = 50}) {
-    if (isCurrentSessionDemo) {
-      return _tasksCollection
-          .where('isDemo', isEqualTo: true)
-          .where('tenantId', isEqualTo: tenantId)
-          .limit(limit)
-          .snapshots()
-          .map((snapshot) {
-        final tasks = snapshot.docs.map((doc) {
-          return MaintenanceTaskModel.fromMap(
-              doc.data() as Map<String, dynamic>, doc.id);
-        }).toList();
-        tasks.sort((a, b) => b.createdAt.compareTo(a.createdAt));
-        return tasks;
-      });
-    }
     return _tasksCollection
         .where('tenantId', isEqualTo: tenantId)
         .orderBy('createdAt', descending: true)
@@ -123,28 +104,12 @@ class FirestoreService {
 
   /// Gets a stream of all tasks for the admin dashboard.
   Stream<List<MaintenanceTaskModel>> getAllTasksForAdmin({int limit = 50}) {
-    if (isCurrentSessionDemo) {
-      return _tasksCollection
-          .where('isDemo', isEqualTo: true)
-          .limit(limit)
-          .snapshots()
-          .map((snapshot) {
-        final list = snapshot.docs.map((doc) {
-          return MaintenanceTaskModel.fromMap(
-              doc.data() as Map<String, dynamic>, doc.id);
-        }).toList();
-        list.sort((a, b) => b.createdAt.compareTo(a.createdAt));
-        return list;
-      });
-    }
     return _tasksCollection
         .orderBy('createdAt', descending: true)
         .limit(limit)
         .snapshots()
         .map((snapshot) {
-      return snapshot.docs
-          .where((doc) => (doc.data() as Map<String, dynamic>)['isDemo'] != true)
-          .map((doc) {
+      return snapshot.docs.map((doc) {
         return MaintenanceTaskModel.fromMap(
             doc.data() as Map<String, dynamic>, doc.id);
       }).toList();
@@ -397,21 +362,12 @@ class FirestoreService {
 
   /// Gets a list of all technicians
   Future<List<UserModel>> getTechnicians() async {
-    if (isCurrentSessionDemo) {
-      final snapshot = await _firestore
-          .collection('users')
-          .where('isDemo', isEqualTo: true)
-          .where('role', isEqualTo: UserRole.technician.value)
-          .get();
-      return snapshot.docs.map((doc) => UserModel.fromMap(doc.data(), doc.id)).toList();
-    }
     final snapshot = await _firestore
         .collection('users')
         .where('role', isEqualTo: UserRole.technician.value)
         .get();
-    
+
     return snapshot.docs
-        .where((doc) => doc.data()['isDemo'] != true)
         .map((doc) => UserModel.fromMap(doc.data(), doc.id))
         .toList();
   }
@@ -468,52 +424,21 @@ class FirestoreService {
 
   /// Gets a list of all tenants
   Future<List<UserModel>> getTenants({int limit = 200}) async {
-    if (isCurrentSessionDemo) {
-      final snapshot = await _firestore
-          .collection('users')
-          .where('isDemo', isEqualTo: true)
-          .where('role', isEqualTo: UserRole.tenant.value)
-          .limit(limit)
-          .get();
-      return snapshot.docs.map((doc) => UserModel.fromMap(doc.data(), doc.id)).toList();
-    }
     final snapshot = await _firestore
         .collection('users')
         .where('role', isEqualTo: UserRole.tenant.value)
         .limit(limit)
         .get();
-    
+
     return snapshot.docs
-        .where((doc) => doc.data()['isDemo'] != true)
         .map((doc) => UserModel.fromMap(doc.data(), doc.id))
         .toList();
   }
 
   /// Gets a list of all contracts
   Future<List<ContractModel>> getContracts({int limit = 200}) async {
-    if (isCurrentSessionDemo) {
-      final snapshot = await _firestore
-          .collection('contracts')
-          .where('isDemo', isEqualTo: true)
-          .limit(limit)
-          .get();
-      final list = snapshot.docs.map((doc) => ContractModel.fromFirestore(doc)).toList();
-      list.sort((a, b) {
-        if (a.isActive && !b.isActive) return -1;
-        if (!a.isActive && b.isActive) return 1;
-        if (a.endDate == null) return 1;
-        if (b.endDate == null) return -1;
-        if (a.isActive) {
-          return a.endDate!.compareTo(b.endDate!);
-        } else {
-          return b.endDate!.compareTo(a.endDate!);
-        }
-      });
-      return list;
-    }
     final snapshot = await _firestore.collection('contracts').limit(limit).get();
     final list = snapshot.docs
-        .where((doc) => doc.data()['isDemo'] != true)
         .map((doc) => ContractModel.fromFirestore(doc))
         .toList();
     list.sort((a, b) {
@@ -534,24 +459,11 @@ class FirestoreService {
       'waitingConfirmation',
     ];
     try {
-      if (isCurrentSessionDemo) {
-        final aggregate = await _tasksCollection
-            .where('isDemo', isEqualTo: true)
-            .where('status', whereIn: activeStatuses)
-            .count()
-            .get();
-        return aggregate.count ?? 0;
-      }
       final totalAggregate = await _tasksCollection
           .where('status', whereIn: activeStatuses)
           .count()
           .get();
-      final demoAggregate = await _tasksCollection
-          .where('isDemo', isEqualTo: true)
-          .where('status', whereIn: activeStatuses)
-          .count()
-          .get();
-      return ((totalAggregate.count ?? 0) - (demoAggregate.count ?? 0)).clamp(0, 1000000);
+      return totalAggregate.count ?? 0;
     } catch (_) {
       return 0;
     }
@@ -560,21 +472,8 @@ class FirestoreService {
   /// Gets total contracts count using fast & cheap aggregation
   Future<int> getContractsCount() async {
     try {
-      if (isCurrentSessionDemo) {
-        final aggregate = await _firestore
-            .collection('contracts')
-            .where('isDemo', isEqualTo: true)
-            .count()
-            .get();
-        return aggregate.count ?? 0;
-      }
       final totalAggregate = await _firestore.collection('contracts').count().get();
-      final demoAggregate = await _firestore
-          .collection('contracts')
-          .where('isDemo', isEqualTo: true)
-          .count()
-          .get();
-      return ((totalAggregate.count ?? 0) - (demoAggregate.count ?? 0)).clamp(0, 1000000);
+      return totalAggregate.count ?? 0;
     } catch (_) {
       return 0;
     }
@@ -587,12 +486,6 @@ class FirestoreService {
       return UserModel.fromMap(doc.data()!, doc.id);
     }
     return null;
-  }
-
-  /// Checks if the current authenticated user is a Demo session
-  bool get isCurrentSessionDemo {
-    final email = FirebaseAuth.instance.currentUser?.email?.toLowerCase();
-    return email != null && email.startsWith('demo.');
   }
 
   /// Deletes a task
@@ -611,9 +504,6 @@ class FirestoreService {
 
   /// Deletes a user document
   Future<void> deleteUser(String uid) async {
-    if (isCurrentSessionDemo) {
-      throw Exception('Demo Mode Restriction: Deleting accounts is disabled in preview mode.');
-    }
     await _firestore.collection('users').doc(uid).delete();
   }
 
@@ -741,7 +631,6 @@ class FirestoreService {
       'lastMessageAt': FieldValue.serverTimestamp(),
       'lastMessage': text.isNotEmpty ? text : (fileName != null ? 'Attachment: $fileName' : 'New Message'),
       'lastSenderName': senderName,
-      if (isCurrentSessionDemo) 'isDemo': true,
     }, SetOptions(merge: true));
 
     // Send notifications to receivers
@@ -774,12 +663,9 @@ class FirestoreService {
 
   /// Stream of cheques for a specific tenant, sorted by due date
   Stream<List<ChequeModel>> getChequesByTenantStream(String tenantUid, {int limit = 100}) {
-    final Query query = isCurrentSessionDemo
-        ? _chequesCollection
-            .where('isDemo', isEqualTo: true)
-            .where('tenantUid', isEqualTo: tenantUid)
-            .limit(limit)
-        : _chequesCollection.where('tenantUid', isEqualTo: tenantUid).limit(limit);
+    final Query query = _chequesCollection
+        .where('tenantUid', isEqualTo: tenantUid)
+        .limit(limit);
     return query.snapshots().map((snapshot) {
       final list = snapshot.docs.map((doc) => ChequeModel.fromFirestore(doc)).toList();
       list.sort((a, b) => a.dueDate.compareTo(b.dueDate));
@@ -789,12 +675,9 @@ class FirestoreService {
 
   /// Future list of cheques for a specific tenant
   Future<List<ChequeModel>> getChequesByTenant(String tenantUid, {int limit = 100}) async {
-    final Query query = isCurrentSessionDemo
-        ? _chequesCollection
-            .where('isDemo', isEqualTo: true)
-            .where('tenantUid', isEqualTo: tenantUid)
-            .limit(limit)
-        : _chequesCollection.where('tenantUid', isEqualTo: tenantUid).limit(limit);
+    final Query query = _chequesCollection
+        .where('tenantUid', isEqualTo: tenantUid)
+        .limit(limit);
     final snapshot = await query.get();
     final list = snapshot.docs.map((doc) => ChequeModel.fromFirestore(doc)).toList();
     list.sort((a, b) => a.dueDate.compareTo(b.dueDate));
@@ -803,23 +686,11 @@ class FirestoreService {
 
   /// Stream of all cheques (for Admin)
   Stream<List<ChequeModel>> getAllChequesStream({int limit = 200}) {
-    if (isCurrentSessionDemo) {
-      return _chequesCollection
-          .where('isDemo', isEqualTo: true)
-          .limit(limit)
-          .snapshots()
-          .map((snapshot) {
-        final list = snapshot.docs.map((doc) => ChequeModel.fromFirestore(doc)).toList();
-        list.sort((a, b) => a.dueDate.compareTo(b.dueDate));
-        return list;
-      });
-    }
     return _chequesCollection
         .limit(limit)
         .snapshots()
         .map((snapshot) {
       final list = snapshot.docs
-          .where((doc) => (doc.data() as Map<String, dynamic>)['isDemo'] != true)
           .map((doc) => ChequeModel.fromFirestore(doc))
           .toList();
       list.sort((a, b) => a.dueDate.compareTo(b.dueDate));
@@ -829,18 +700,8 @@ class FirestoreService {
 
   /// Future list of all cheques (for Admin)
   Future<List<ChequeModel>> getAllCheques({int limit = 200}) async {
-    if (isCurrentSessionDemo) {
-      final snapshot = await _chequesCollection
-          .where('isDemo', isEqualTo: true)
-          .limit(limit)
-          .get();
-      final list = snapshot.docs.map((doc) => ChequeModel.fromFirestore(doc)).toList();
-      list.sort((a, b) => a.dueDate.compareTo(b.dueDate));
-      return list;
-    }
     final snapshot = await _chequesCollection.limit(limit).get();
     final list = snapshot.docs
-        .where((doc) => (doc.data() as Map<String, dynamic>)['isDemo'] != true)
         .map((doc) => ChequeModel.fromFirestore(doc))
         .toList();
     list.sort((a, b) => a.dueDate.compareTo(b.dueDate));
@@ -877,28 +738,11 @@ class FirestoreService {
 
   /// Get all contracts belonging to a specific tenant
   Future<List<ContractModel>> getContractsByTenant(String tenantUid) async {
-    if (isCurrentSessionDemo) {
-      final snapshot = await _firestore
-          .collection('contracts')
-          .where('isDemo', isEqualTo: true)
-          .get();
-      final list = snapshot.docs
-          .map((doc) => ContractModel.fromFirestore(doc))
-          .where((c) => c.tenantUid == tenantUid)
-          .toList();
-      list.sort((a, b) {
-        if (a.endDate == null) return 1;
-        if (b.endDate == null) return -1;
-        return a.endDate!.compareTo(b.endDate!);
-      });
-      return list;
-    }
     final snapshot = await _firestore
         .collection('contracts')
         .where('tenantUid', isEqualTo: tenantUid)
         .get();
     final list = snapshot.docs
-        .where((doc) => doc.data()['isDemo'] != true)
         .map((doc) => ContractModel.fromFirestore(doc))
         .toList();
     list.sort((a, b) {

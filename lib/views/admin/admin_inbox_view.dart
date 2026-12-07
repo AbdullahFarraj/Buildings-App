@@ -3,7 +3,6 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:intl/intl.dart';
 import '../../core/theme/app_colors.dart';
-import '../../services/firestore_service.dart';
 import '../shared/chat_sheet.dart';
 
 class AdminInboxView extends StatefulWidget {
@@ -15,26 +14,18 @@ class AdminInboxView extends StatefulWidget {
 
 class _AdminInboxViewState extends State<AdminInboxView> {
   static const int _chatsLimit = 100;
-  late final bool _isDemo;
   late final Stream<QuerySnapshot>? _chatsStream;
 
   @override
   void initState() {
     super.initState();
     final user = FirebaseAuth.instance.currentUser;
-    _isDemo = FirestoreService().isCurrentSessionDemo;
     if (user != null) {
-      _chatsStream = _isDemo
-          ? FirebaseFirestore.instance
-              .collection('direct_chats')
-              .where('isDemo', isEqualTo: true)
-              .limit(_chatsLimit)
-              .snapshots()
-          : FirebaseFirestore.instance
-              .collection('direct_chats')
-              .orderBy('lastMessageAt', descending: true)
-              .limit(_chatsLimit)
-              .snapshots();
+      _chatsStream = FirebaseFirestore.instance
+          .collection('direct_chats')
+          .orderBy('lastMessageAt', descending: true)
+          .limit(_chatsLimit)
+          .snapshots();
     } else {
       _chatsStream = null;
     }
@@ -47,7 +38,6 @@ class _AdminInboxViewState extends State<AdminInboxView> {
       return const Center(child: Text('Not logged in'));
     }
 
-    final isDemo = _isDemo;
     return StreamBuilder<QuerySnapshot>(
       stream: _chatsStream,
       builder: (context, snapshot) {
@@ -59,20 +49,7 @@ class _AdminInboxViewState extends State<AdminInboxView> {
           return Center(child: Text('Error: ${snapshot.error}'));
         }
 
-        var docs = List<QueryDocumentSnapshot>.from(snapshot.data?.docs ?? []);
-        if (isDemo) {
-          docs.sort((a, b) {
-            final tsA = (a.data() as Map<String, dynamic>)['lastMessageAt'] as Timestamp?;
-            final tsB = (b.data() as Map<String, dynamic>)['lastMessageAt'] as Timestamp?;
-            final msA = tsA?.millisecondsSinceEpoch ?? 0;
-            final msB = tsB?.millisecondsSinceEpoch ?? 0;
-            return msB.compareTo(msA);
-          });
-        } else {
-          docs = docs
-              .where((d) => (d.data() as Map<String, dynamic>)['isDemo'] != true)
-              .toList();
-        }
+        final docs = List<QueryDocumentSnapshot>.from(snapshot.data?.docs ?? []);
 
         if (docs.isEmpty) {
           return const Center(

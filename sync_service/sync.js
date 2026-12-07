@@ -562,7 +562,7 @@ async function runSync() {
     for (const doc of firestoreUsersSnap.docs) {
       const data = doc.data();
       firestoreDataByUid.set(doc.id, data);
-      if (data.role === 'admin' || data.role === 'technician' || data.isDemo === true) {
+      if (data.role === 'admin' || data.role === 'technician' || data.isDemo === true || data.isReviewAccount === true) {
         protectedUids.add(doc.id);
       }
       if (data.role === 'admin' || data.role === 'technician') {
@@ -1098,7 +1098,7 @@ async function runSync() {
       const existingContractsSnap = await db.collection('contracts').get();
       for (const doc of existingContractsSnap.docs) {
         const data = doc.data();
-        if (data.isDemo === true) continue;
+        if (data.isDemo === true || data.isReviewAccount === true) continue;
         if (!activeContractDocIds.has(doc.id)) {
           currentBatch.delete(doc.ref);
           currentBatchOps++;
@@ -1111,7 +1111,7 @@ async function runSync() {
       const existingChequesSnap = await db.collection('cheques').get();
       for (const doc of existingChequesSnap.docs) {
         const data = doc.data();
-        if (data.isDemo === true) continue;
+        if (data.isDemo === true || data.isReviewAccount === true) continue;
         if (!activeChequeDocIds.has(doc.id)) {
           currentBatch.delete(doc.ref);
           currentBatchOps++;
