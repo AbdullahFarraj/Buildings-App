@@ -29,14 +29,14 @@ service cloud.firestore {
     }
 
     function isDemoDoc(data) {
-      return data.get('isDemo', false) == true;
+      return data.get('isDemo', false) == true && data.get('isReviewAccount', false) != true;
     }
 
     function isDemoUser() {
       return isAuthenticated() && (
         (request.auth.token.email != null && request.auth.token.email.matches('^demo\\..*')) ||
         request.auth.token.get('isDemo', false) == true ||
-        getUserData().get('isDemo', false) == true
+        (getUserData().get('isDemo', false) == true && getUserData().get('isReviewAccount', false) != true)
       );
     }
 
@@ -218,8 +218,8 @@ service cloud.firestore {
       // - المستأجر يرى طلباته، والفني يرى الطلبات المسندة إليه
       allow read: if isRealAdmin()
                   || (isDemoAdmin() && resource.data.isDemo == true)
-                  || (isAuthenticated() && resource.data.tenantId == request.auth.uid)
-                  || (isAuthenticated() && resource.data.get('technicianId', '') == request.auth.uid);
+                  || (isAuthenticated() && resource.data.tenantId == request.auth.uid && (isDemoUser() == isDemoDoc(resource.data)))
+                  || (isAuthenticated() && resource.data.get('technicianId', '') == request.auth.uid && (isDemoUser() == isDemoDoc(resource.data)));
 
       // الإنشاء:
       // - المستأجر ينشئ طلباً باسمه بحالة pending أو assigned، مع فرض وسم isDemo لمستخدمي الديمو ومنعه عن الحقيقيين
@@ -410,7 +410,7 @@ service cloud.firestore {
       // القراءة: الأدمن الحقيقي يرى كل العقود، أدمن الديمو يرى عقود الديمو فقط، والمستأجر يرى عقوده فقط
       allow read: if isRealAdmin()
                   || (isDemoAdmin() && resource.data.isDemo == true)
-                  || (isAuthenticated() && resource.data.tenantUid == request.auth.uid);
+                  || (isAuthenticated() && resource.data.tenantUid == request.auth.uid && (isDemoUser() == isDemoDoc(resource.data)));
 
       // التعديل والإنشاء والحذف: للإدارة الحقيقية فقط (ممنوع تماماً على الديمو)
       allow write: if isRealAdmin();
@@ -423,7 +423,7 @@ service cloud.firestore {
       // القراءة: الأدمن الحقيقي يرى كل الشيكات، أدمن الديمو يرى شيكات الديمو فقط، والمستأجر يرى شيكاته فقط
       allow read: if isRealAdmin()
                   || (isDemoAdmin() && resource.data.isDemo == true)
-                  || (isAuthenticated() && resource.data.tenantUid == request.auth.uid);
+                  || (isAuthenticated() && resource.data.tenantUid == request.auth.uid && (isDemoUser() == isDemoDoc(resource.data)));
 
       // الإنشاء والتعديل والحذف: للإدارة الحقيقية فقط (ممنوع تماماً على الديمو)
       allow write: if isRealAdmin();

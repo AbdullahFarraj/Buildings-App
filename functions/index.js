@@ -4,16 +4,17 @@ const admin = require("firebase-admin");
 admin.initializeApp();
 
 function isDemoIdentity({ email, data, token } = {}) {
+  if (data?.isReviewAccount === true) return false;
   const e = String(email || data?.email || token?.email || "").trim().toLowerCase();
   return e.startsWith("demo.") || data?.isDemo === true || token?.isDemo === true;
 }
 
 function getFirebaseWebApiKey() {
-  const apiKey = process.env.FIREBASE_WEB_API_KEY;
+  const apiKey = process.env.WEB_API_KEY || process.env.FIREBASE_WEB_API_KEY;
   if (!apiKey) {
     throw new functions.https.HttpsError(
       "failed-precondition",
-      "FIREBASE_WEB_API_KEY environment variable is not configured."
+      "WEB_API_KEY environment variable is not configured."
     );
   }
   return apiKey;
@@ -78,6 +79,13 @@ async function deleteDocumentsInChunks(db, docRefs) {
   }
 }
 
+async function fetchPhoneIndexDocs(db, variants) {
+  const unique = Array.from(new Set((variants || []).filter(Boolean)));
+  if (unique.length === 0) return [];
+  const refs = unique.map((v) => db.collection("phone_index").doc(v));
+  return db.getAll(...refs);
+}
+
 exports.deleteAuthUser = functions.firestore
   .document("users/{userId}")
   .onDelete(async (snap, context) => {
@@ -115,15 +123,14 @@ exports.deleteAuthUser = functions.firestore
       });
 
       const phoneVariants = getPhoneVariants(deletedData.phone);
-      for (const variant of phoneVariants) {
-        const ref = db.collection("phone_index").doc(variant);
-        const snapDoc = await ref.get();
+      const phoneSnaps = await fetchPhoneIndexDocs(db, phoneVariants);
+      for (const snapDoc of phoneSnaps) {
         if (
           snapDoc.exists &&
           (snapDoc.data().uid === userId ||
             (deletedData.email && snapDoc.data().email === String(deletedData.email).trim().toLowerCase()))
         ) {
-          refsToDelete.push(ref);
+          refsToDelete.push(snapDoc.ref);
         }
       }
 
@@ -240,8 +247,8 @@ exports.createTechnician = functions.https.onCall(async (data, context) => {
   const phoneVariants = getPhoneVariants(trimmedPhone);
 
   // Verify phone number is not already claimed by another user
-  for (const variant of phoneVariants) {
-    const existingPhoneDoc = await db.collection('phone_index').doc(variant).get();
+  const existingPhoneSnaps = await fetchPhoneIndexDocs(db, phoneVariants);
+  for (const existingPhoneDoc of existingPhoneSnaps) {
     if (existingPhoneDoc.exists) {
       const existingData = existingPhoneDoc.data() || {};
       if (existingData.email && existingData.email !== normalizedEmail) {
@@ -600,15 +607,14 @@ exports.deleteMyAccount = functions.https.onCall(async (data, context) => {
     const byUidSnap = await db.collection('phone_index').where('uid', '==', uid).get();
     byUidSnap.forEach((doc) => refsToDelete.push(doc.ref));
 
-    for (const variant of phoneVariants) {
-      const ref = db.collection('phone_index').doc(variant);
-      const snapDoc = await ref.get();
+    const phoneSnaps = await fetchPhoneIndexDocs(db, phoneVariants);
+    for (const snapDoc of phoneSnaps) {
       if (
         snapDoc.exists &&
         (snapDoc.data().uid === uid ||
           (normalizedEmail && snapDoc.data().email === normalizedEmail))
       ) {
-        refsToDelete.push(ref);
+        refsToDelete.push(snapDoc.ref);
       }
     }
     await deleteDocumentsInChunks(db, refsToDelete);
@@ -682,9 +688,8 @@ exports.signInWithPhonePassword = functions.https.onCall(async (data) => {
   const { fullPhone, variants } = sanitizeUaePhoneForAuth(trimmedPhone);
 
   let resolvedEmail = null;
-  for (const variant of variants) {
-    if (!variant) continue;
-    const snap = await db.collection('phone_index').doc(variant).get();
+  const phoneSnaps = await fetchPhoneIndexDocs(db, variants);
+  for (const snap of phoneSnaps) {
     if (snap.exists && snap.data()?.email) {
       resolvedEmail = String(snap.data().email).trim().toLowerCase();
       break;
@@ -779,9 +784,8 @@ exports.requestPasswordReset = functions.https.onCall(async (data) => {
     targetEmail = trimmed.toLowerCase();
   } else {
     const { variants } = sanitizeUaePhoneForAuth(trimmed);
-    for (const variant of variants) {
-      if (!variant) continue;
-      const snap = await db.collection('phone_index').doc(variant).get();
+    const phoneSnaps = await fetchPhoneIndexDocs(db, variants);
+    for (const snap of phoneSnaps) {
       if (snap.exists && snap.data()?.email) {
         targetEmail = String(snap.data().email).trim().toLowerCase();
         break;

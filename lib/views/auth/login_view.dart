@@ -1,7 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_functions/cloud_functions.dart';
+import 'package:url_launcher/url_launcher.dart';
 import '../../core/theme/app_colors.dart';
+
+const String _privacyPolicyUrl = 'https://building-app1.web.app/privacy';
 
 class LoginView extends StatefulWidget {
   const LoginView({super.key});
@@ -184,6 +187,18 @@ class _LoginViewState extends State<LoginView> {
     }
   }
 
+  Future<void> _openPrivacyPolicy() async {
+    final uri = Uri.parse(_privacyPolicyUrl);
+    try {
+      await launchUrl(uri, mode: LaunchMode.externalApplication);
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Unable to open Privacy Policy right now.')),
+      );
+    }
+  }
+
   @override
   void dispose() {
     _emailController.dispose();
@@ -305,6 +320,14 @@ class _LoginViewState extends State<LoginView> {
                             'Don\'t have an account? Please contact the management office.',
                             style: TextStyle(color: AppColors.textSecondary, fontSize: 13),
                             textAlign: TextAlign.center,
+                          ),
+                          const SizedBox(height: 8),
+                          TextButton(
+                            onPressed: _openPrivacyPolicy,
+                            child: const Text(
+                              'Privacy Policy',
+                              style: TextStyle(fontSize: 12),
+                            ),
                           ),
                         ],
                       ),

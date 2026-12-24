@@ -2,11 +2,14 @@ import 'package:flutter/material.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:cloud_functions/cloud_functions.dart';
+import 'package:url_launcher/url_launcher.dart';
 import '../../services/firestore_service.dart';
 import '../../models/user_model.dart';
 import '../../core/theme/app_colors.dart';
 import '../../services/push_notification_service.dart';
 import '../../utils/phone_helper.dart';
+
+const String _privacyPolicyUrl = 'https://building-app1.web.app/privacy';
 
 class TenantProfileView extends StatefulWidget {
   final String tenantId;
@@ -27,6 +30,18 @@ class _TenantProfileViewState extends State<TenantProfileView> {
   void initState() {
     super.initState();
     _userFuture = _firestoreService.getUser(widget.tenantId);
+  }
+
+  Future<void> _openPrivacyPolicy() async {
+    final uri = Uri.parse(_privacyPolicyUrl);
+    try {
+      await launchUrl(uri, mode: LaunchMode.externalApplication);
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Unable to open Privacy Policy right now.')),
+      );
+    }
   }
 
   void _handleLogout() async {
@@ -304,7 +319,17 @@ class _TenantProfileViewState extends State<TenantProfileView> {
                   padding: const EdgeInsets.symmetric(vertical: 16),
                 ),
               ),
-              const SizedBox(height: 16),
+              const SizedBox(height: 8),
+              TextButton.icon(
+                onPressed: _openPrivacyPolicy,
+                icon: const Icon(Icons.privacy_tip_outlined, size: 18),
+                label: const Text('Privacy Policy'),
+                style: TextButton.styleFrom(
+                  foregroundColor: AppColors.textSecondary,
+                  padding: const EdgeInsets.symmetric(vertical: 12),
+                ),
+              ),
+              const SizedBox(height: 8),
               ElevatedButton.icon(
                 onPressed: _isDeleting ? null : _handleLogout,
                 icon: const Icon(Icons.logout),
